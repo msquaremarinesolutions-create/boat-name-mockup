@@ -162,6 +162,7 @@
       <p class="big">Choose a photo of your transom</p>
       <p>or drag it here — straight-on shots work best</p>
       <p class="hint">Nothing is sent anywhere. The photo is processed in your browser.</p>
+      <p class="hint" id="upload-msg" role="alert" style="color:#8a5a1c;font-style:normal"></p>
       <input type="file" id="file" accept="image/*" hidden>
     </div>
 
@@ -177,7 +178,7 @@
       <div class="row">
         <div class="field" style="flex:2 1 260px">
           <label for="name">Boat name</label>
-          <input id="name" type="text" value="SERENITY" autocomplete="off">
+          <input id="name" type="text" value="SERENITY" maxlength="40" autocomplete="off">
         </div>
       </div>
       <div class="row" style="margin-top:16px">
@@ -321,15 +322,19 @@
   }
 
   // ---------- lettering ----------
+  var tlKey = null;   // what the text layer currently holds; repainting it is the slow part of a drag
   function paintText(name) {
     if (!name) return false;
+    var key = name + "|" + font.id + "|" + finish.id;
+    if (key === tlKey) return true;
     // the layer is cropped to the letterforms, so the aspect ratio stays true
     var size = 260;
     var setFont = function () { tctx.font = font.weight + " " + size + "px '" + font.id + "', serif"; };
     setFont();
     var m = tctx.measureText(name);
-    var asc = m.actualBoundingBoxAscent || size * 0.72;
-    var desc = m.actualBoundingBoxDescent || size * 0.2;
+    // 0 is a valid descent (e.g. "HIT"), so only fall back when the value is missing
+    var asc = typeof m.actualBoundingBoxAscent === "number" ? m.actualBoundingBoxAscent : size * 0.72;
+    var desc = typeof m.actualBoundingBoxDescent === "number" ? m.actualBoundingBoxDescent : size * 0.2;
     var textW = Math.max(m.width, 1), textH = Math.max(asc + desc, 1);
     var pad = size * 0.14;                       // room for the drop shadow
     var W = Math.ceil(textW + pad * 2), H = Math.ceil(textH + pad * 2);
@@ -386,6 +391,7 @@
     tctx.fillStyle = hl;
     tctx.fillRect(0, y - asc, W, asc * 0.5);
     tctx.restore();
+    tlKey = key;
     return true;
   }
 
@@ -422,11 +428,21 @@
     }
   }
 
+  function cleanName() {
+    return $("name").value.normalize("NFC").replace(/[​-‍﻿]/g, "")
+      .toUpperCase().replace(/\s+/g, " ").trim();
+  }
+  function escHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
   function render() {
     if (!img) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // same backdrop as the download, so transparent photos are measured and shown as they export
+    ctx.fillStyle = "#fbf9f5";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    var name = $("name").value.toUpperCase().replace(/\s+/g, " ").trim();
+    var name = cleanName();
     if (pts && !dragging) contrastNote();        // measure the bare photo, but not on every drag frame
     if (!pts || !paintText(name)) return;
     var H = homography(pts);
@@ -470,27 +486,34 @@
       handles[i].style.top = (p.y * sy) + "px";
     });
   }
+  var activeDrags = 0;
   function dragStart(i) {
     return function (ev) {
       ev.preventDefault();
+      var id = ev.pointerId;                     // each finger only moves the corner it grabbed
+      activeDrags++;
       dragging = true;
       var move = function (e) {
-        var t = e.touches ? e.touches[0] : e;
+        if (e.pointerId !== id) return;
         var r = canvas.getBoundingClientRect();
-        var x = (t.clientX - r.left) / r.width * canvas.width;
-        var y = (t.clientY - r.top) / r.height * canvas.height;
+        var x = (e.clientX - r.left) / r.width * canvas.width;
+        var y = (e.clientY - r.top) / r.height * canvas.height;
         pts[i].x = Math.max(0, Math.min(canvas.width, x));
         pts[i].y = Math.max(0, Math.min(canvas.height, y));
         placeHandles(); render();
       };
-      var up = function () {
+      var up = function (e) {
+        if (e.pointerId !== id) return;
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
-        dragging = false;
+        window.removeEventListener("pointercancel", up);
+        activeDrags = Math.max(0, activeDrags - 1);
+        dragging = activeDrags > 0;
         render();                                // final frame, with the contrast check
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", up);   // touch taken over by the browser or the OS
     };
   }
   handles.forEach(function (h, i) { h.addEventListener("pointerdown", dragStart(i)); });
@@ -507,14 +530,14 @@
       b.addEventListener("click", function () {
         Array.prototype.forEach.call(el.children, function (c) { c.setAttribute("aria-pressed", "false"); });
         b.setAttribute("aria-pressed", "true");
-        onPick(item); render(); updateCta();
+        onPick(item); render(); updateCta(); loadGlyphs();
       });
       el.appendChild(b);
     });
   }
 
   function updateCta() {
-    var name = $("name").value.toUpperCase().trim().replace(/[<>&]/g, "");
+    var name = escHtml(cleanName());
     $("cta").innerHTML = "Like it? We cut “" + name + "” in " + finish.label.replace("316L", "316L stainless") +
       " → <a href=\"https://www.msquaremarine.com\" target=\"_blank\" rel=\"noopener\">msquaremarine.com</a>";
   }
@@ -527,14 +550,38 @@
     });
   }
 
+  var loadSeq = 0;
+  function uploadMsg(t) { $("upload-msg").textContent = t || ""; }
+
   function loadFile(file) {
-    if (!file || !/^image\//.test(file.type)) return;
+    if (!file) return;
+    // some systems report an empty type, e.g. for iPhone HEIC files on Windows
+    var isHeic = /hei[cf]/i.test(file.type) || /\.hei[cf]$/i.test(file.name || "");
+    var looksImage = /^image\//.test(file.type) || isHeic ||
+      (!file.type && /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name || ""));
+    if (!looksImage) { uploadMsg("That file isn’t a photo. Please choose a JPG or PNG."); return; }
+    uploadMsg("");
+    var my = ++loadSeq;                          // a slower, older load must not replace a newer one
     var url = URL.createObjectURL(file);
     var im = new Image();
+    im.onerror = function () {
+      URL.revokeObjectURL(url);
+      if (my !== loadSeq) return;
+      uploadMsg(isHeic
+        ? "This browser can’t open HEIC photos (the iPhone format). Convert the photo to JPG, or open this page on the iPhone itself."
+        : "This photo couldn’t be opened. Please try a JPG or PNG.");
+    };
     im.onload = function () {
-      var scale = Math.min(1, MAXW / im.naturalWidth);
-      canvas.width = Math.round(im.naturalWidth * scale);
-      canvas.height = Math.round(im.naturalHeight * scale);
+      URL.revokeObjectURL(url);
+      if (my !== loadSeq) return;
+      if (!im.naturalWidth || !im.naturalHeight) {
+        uploadMsg("This image has no fixed size. Please use a JPG or PNG photo.");
+        return;
+      }
+      // cap both sides, so very tall or wide photos stay within browser canvas limits
+      var scale = Math.min(1, MAXW / im.naturalWidth, MAXW / im.naturalHeight);
+      canvas.width = Math.max(1, Math.round(im.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(im.naturalHeight * scale));
       img = im;
       var w = canvas.width, h = canvas.height;
       pts = [
@@ -546,10 +593,17 @@
       $("controls").classList.add("on");
       step(3);
       placeHandles(); render(); updateCta();
-      URL.revokeObjectURL(url);
     };
     im.src = url;
   }
+
+  // a photo dropped anywhere on the page is loaded instead of the browser opening it
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) {
+    e.preventDefault();
+    if (e.target && e.target.closest && e.target.closest("#drop")) return;   // handled by the drop zone
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
+  });
 
   $("drop").addEventListener("click", function () { $("file").click(); });
   $("drop").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") $("file").click(); });
@@ -564,13 +618,22 @@
     if (e.dataTransfer.files && e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
   });
 
-  $("name").addEventListener("input", function () { render(); updateCta(); });
+  // Google Fonts splits each face by character range; load the part this name needs
+  // (e.g. Ł, Ș) and repaint once it arrives, so the preview never keeps a fallback font.
+  function loadGlyphs() {
+    var name = cleanName();
+    if (!name || !document.fonts) return;
+    document.fonts.load(font.weight + " 60px '" + font.id + "'", name)
+      .then(function () { tlKey = null; render(); }, function () {});
+  }
+  $("name").addEventListener("input", function () { render(); updateCta(); loadGlyphs(); });
   $("reset").addEventListener("click", function () {
     img = null; pts = null;
     $("stage").classList.remove("on");
     $("controls").classList.remove("on");
     $("drop").style.display = "";
     $("file").value = "";
+    uploadMsg("");
     step(1);
   });
   $("dl").addEventListener("click", function () {
@@ -593,8 +656,9 @@
 
   chips($("fonts"), FONTS, font, function (f) { font = f; });
   chips($("finishes"), FINISHES, finish, function (f) { finish = f; }, true);
+  var repaint = function () { tlKey = null; render(); };
   Promise.all(FONTS.map(function (f) { return document.fonts.load(f.weight + " 60px '" + f.id + "'"); }))
-    .then(render).catch(render);
+    .then(repaint, repaint);
 })();
 </script>
 </body>
