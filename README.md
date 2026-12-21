@@ -10,7 +10,7 @@ Everything runs in the browser. **The photo is never uploaded** — no server, n
 
 - **Perspective mapping** — a homography is fitted to the four corners you place, and the lettering is drawn through it with a 24×24 tile mesh, so it sits on a tilted or angled transom correctly.
 - **Undistorted letterforms** — the name is fitted inside the marked area at its true aspect ratio rather than stretched, so the preview shows what the letters actually look like.
-- **Material finishes** — polished 316L, brushed 316L (with grain), black and gold, each with a stand-off drop shadow, because cut letters sit proud of the hull.
+- **Material finishes** — polished 316, brushed 316 (with grain), black and gold, each with a stand-off drop shadow, because cut letters sit proud of the hull.
 - **Contrast check** — the tool samples the brightness of the marked area straight from your photo and warns when the chosen finish will be hard to read against that hull.
 - **Download** as a PNG, labelled as a visualisation.
 
@@ -36,6 +36,6 @@ Code: [MIT](LICENSE). Fonts load from Google Fonts under the SIL Open Font Licen
 
 ---
 
-Made by [M.Square Marine](https://www.msquaremarine.com) — we hand-polish and laser-cut 316L stainless steel boat lettering, so we care about boat names professionally.
+Made by [M.Square Marine](https://www.msquaremarine.com) — we hand-polish and laser-cut AISI 316 stainless steel boat lettering, so we care about boat names professionally.
 
 Our free tools: [Boat Name Rank](https://names.msquaremarine.com/) · [Boat Lettering Size Calculator](https://size.msquaremarine.com/) · [Transom Mockup](https://mockup.msquaremarine.com/) · [Names by state](https://names.msquaremarine.com/states/) · [The dataset](https://names.msquaremarine.com/dataset/) ([on GitHub](https://github.com/msquaremarinesolutions-create/boat-names-dataset))

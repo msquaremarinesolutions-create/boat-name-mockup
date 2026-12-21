@@ -215,7 +215,7 @@
 </main>
 
 <footer>
-  Free tools by <a href="https://www.msquaremarine.com">M.Square Marine</a> — hand-polished, laser-cut 316L stainless steel boat lettering<br>
+  Free tools by <a href="https://www.msquaremarine.com">M.Square Marine</a> — hand-polished, laser-cut AISI 316 stainless steel boat lettering<br>
   <a href="https://names.msquaremarine.com/">Boat name rank</a> ·
   <a href="https://size.msquaremarine.com/">Size calculator</a> ·
   <a href="https://mockup.msquaremarine.com/">Transom mockup</a> ·
@@ -241,8 +241,8 @@
     { id: "Pacifico", label: "Pacifico", weight: "400" }
   ];
   var FINISHES = [
-    { id: "polished", label: "Polished 316L", swatch: "#d7dbdd" },
-    { id: "brushed", label: "Brushed 316L", swatch: "#b9bcbd" },
+    { id: "polished", label: "Polished 316", swatch: "#d7dbdd" },
+    { id: "brushed", label: "Brushed 316", swatch: "#b9bcbd" },
     { id: "black", label: "Black", swatch: "#1c1c1c" },
     { id: "gold", label: "Gold", swatch: "#c8a24a" }
   ];
@@ -419,7 +419,7 @@
     if (bg === null) { $("notes").innerHTML = ""; return; }
     var diff = Math.abs(bg - L);
     if (diff < 0.22) {
-      var alt = bg > 0.5 ? "Black" : "Polished 316L";
+      var alt = bg > 0.5 ? "Black" : "Polished 316";
       $("notes").innerHTML = '<div class="note"><span>⚠</span><span>Low contrast: ' + finish.label +
         ' sits very close to the brightness of this hull, so the name will be hard to read from a distance. ' +
         alt + ' would stand out far better.</span></div>';
@@ -538,7 +538,7 @@
 
   function updateCta() {
     var name = escHtml(cleanName());
-    $("cta").innerHTML = "Like it? We cut “" + name + "” in " + finish.label.replace("316L", "316L stainless") +
+    $("cta").innerHTML = "Like it? We cut “" + name + "” in " + finish.label.replace("316", "316 stainless") +
       " → <a href=\"https://www.msquaremarine.com\" target=\"_blank\" rel=\"noopener\">msquaremarine.com</a>";
   }
 
