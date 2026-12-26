@@ -131,6 +131,7 @@
   .method p, .method li { color: var(--ink-soft); font-size: 15.5px; }
   .method ul { padding-left: 20px; }
   .method li { margin: 5px 0; }
+  .method a { color: var(--accent); }
 
   footer {
     border-top: 1px solid var(--line); margin-top: 52px; padding: 22px 20px 30px;
@@ -210,6 +211,7 @@
       <li><strong>Place the four corners</strong> around the area the name should occupy, in order: top-left, top-right, bottom-right, bottom-left. The lettering fills that box.</li>
       <li><strong>Not sure how big?</strong> Work out the right letter height first with our <a href="https://size.msquaremarine.com">size calculator</a>, then mark that area on the photo.</li>
       <li><strong>Script fonts</strong> look elegant on screen but have hairline strokes — below about 6 in cap height they get fragile in 3 mm steel. We will flag that when you order.</li>
+      <li><strong>Want to see real ones?</strong> Look at <a href="https://www.msquaremarine.com/pages/customer-boats">boats with our letters fitted</a>.</li>
     </ul>
   </section>
 </main>
@@ -539,7 +541,7 @@
   function updateCta() {
     var name = escHtml(cleanName());
     $("cta").innerHTML = "Like it? We cut “" + name + "” in " + finish.label.replace("316", "316 stainless") +
-      " → <a href=\"https://www.msquaremarine.com\" target=\"_blank\" rel=\"noopener\">msquaremarine.com</a>";
+      ". <a href=\"https://www.msquaremarine.com/pages/boat-lettering?name=" + encodeURIComponent(cleanName()) + "\" target=\"_blank\" rel=\"noopener\">Design your lettering</a>";
   }
 
   function step(n) {
